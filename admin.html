@@ -360,15 +360,59 @@
   }
 
   function showQrModal(id, name) {
-    const url = buildUrl(id);
-    const win = window.open('', '_blank', 'width=340,height=420');
-    win.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"><\/script><style>body{font-family:sans-serif;text-align:center;padding:24px;}p{font-size:.78rem;color:#64748b;margin-top:6px;word-break:break-all;}</style></head><body>' +
-      '<h3 style="color:#1a56db;">' + id + '</h3><p>' + name + '</p>' +
-      '<div id="qr"></div><p>' + url + '</p>' +
-      '<button onclick="window.print()" style="margin-top:12px;padding:8px 20px;background:#1a56db;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;">🖨 印刷</button>' +
-      '<script>new QRCode(document.getElementById("qr"),{text:"' + url + '",width:200,height:200});<\/script>' +
-      '</body></html>');
+  // 新しいウィンドウを開く（ポップアップブロックに注意）
+  const win = window.open('', '_blank', 'width=360,height=480');
+  if (!win) {
+    alert('ポップアップがブロックされました。ブラウザのポップアップ許可を有効にしてください。');
+    return;
   }
+
+  // 基本HTMLを分割して書き込む（</script>等の誤認を回避）
+  const htmlStart = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>QRコード</title>' +
+                    '<style>body{font-family:sans-serif;text-align:center;padding:20px;}p{font-size:.85rem;color:#64748b;word-break:break-word;}button{padding:8px 14px;background:#1a56db;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;}</style>' +
+                    '</head><body>';
+  const htmlMiddle = '<h3 style="color:#1a56db;">' + encodeHTML(id) + '</h3>';
+  const htmlEnd = '<div id="qr-container" style="margin-top:12px;"></div>' +
+                  '<p style="font-size:.78rem;color:#64748b;margin-top:10px;word-break:break-word;">' + encodeHTML(name || '') + '</p>' +
+                  '<p style="font-size:.78rem;color:#64748b;margin-top:6px;word-break:break-word;">' + encodeHTML(buildUrl(id)) + '</p>' +
+                  '<div style="margin-top:12px;"><button id="printBtn">🖨 印刷</button></div>' +
+                  '</body></html>';
+
+  win.document.open();
+  win.document.write(htmlStart + htmlMiddle + htmlEnd);
+  win.document.close();
+
+  // 外部スクリプトを動的に読み込み QR を生成
+  const script = win.document.createElement('script');
+  script.src = 'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js';
+  script.onload = function() {
+    try {
+      const container = win.document.getElementById('qr-container');
+      if (container && win.QRCode) {
+        new win.QRCode(container, { text: buildUrl(id), width: 200, height: 200 });
+      }
+    } catch (e) {
+      // 失敗してもウィンドウは表示される
+      console.error('QR生成エラー', e);
+    }
+  };
+  win.document.head.appendChild(script);
+
+  // 印刷ボタンの設定（読み込み完了を待つ）
+  const interval = setInterval(function() {
+    const btn = win.document.getElementById('printBtn');
+    if (btn) {
+      btn.addEventListener('click', function() { win.print(); });
+      clearInterval(interval);
+    }
+  }, 200);
+
+  // HTMLエスケープ（安全のため）
+  function encodeHTML(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+                         .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+}
 
   async function registerDevice() {
     const id   = (document.getElementById('reg-id').value || '').trim();
