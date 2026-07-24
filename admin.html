@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>管理者画面 ─ 計測機器管理</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', 'Noto Sans JP', sans-serif; background: #f0f4f8; color: #1a202c; min-height: 100vh; }
+    header { background: linear-gradient(135deg, #1a56db, #0e9f6e); color: #fff; padding: 16px 24px; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+    header h1 { font-size: 1.25rem; font-weight: 700; }
+    header p  { font-size: .78rem; opacity: .85; }
+    nav { display: flex; background: #1e3a5f; overflow-x: auto; }
+    nav button { flex: 1; min-width: 100px; padding: 12px 8px; border: none; background: transparent; color: #a0c4ff; font-size: .82rem; cursor: pointer; transition: background .2s, color .2s; white-space: nowrap; }
+    nav button:hover  { background: #2a5298; color: #fff; }
+    nav button.active { background: #1a56db; color: #fff; font-weight: 700; border-bottom: 3px solid #0e9f6e; }
+    main { padding: 20px 18px; max-width: 1100px; margin: 0 auto; }
+    .page { display: none; } .page.active { display: block; }
+    .card { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.08); padding: 20px 22px; margin-bottom: 20px; }
+    .card h2 { font-size: 1rem; font-weight: 700; margin-bottom: 14px; color: #1a56db; border-left: 4px solid #0e9f6e; padding-left: 10px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat-box { background: #fff; border-radius: 12px; padding: 18px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,.08); border-top: 4px solid; }
+    .stat-box.blue   { border-color: #1a56db; } .stat-box.blue   .num { color: #1a56db; }
+    .stat-box.green  { border-color: #0e9f6e; } .stat-box.green  .num { color: #0e9f6e; }
+    .stat-box.orange { border-color: #f97316; } .stat-box.orange .num { color: #f97316; }
+    .stat-box.red    { border-color: #ef4444; } .stat-box.red    .num { color: #ef4444; }
+    .stat-box .num { font-size: 2rem; font-weight: 800; }
+    .stat-box .lbl { font-size: .78rem; color: #64748b; margin-top: 4px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    thead tr { background: #1e3a5f; color: #fff; }
+    thead th { padding: 9px 11px; text-align: left; white-space: nowrap; }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    tbody tr:hover { background: #e0f2fe; }
+    tbody td { padding: 8px 11px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .73rem; font-weight: 700; }
+    .badge-available { background: #d1fae5; color: #065f46; }
+    .badge-out       { background: #fee2e2; color: #991b1b; }
+    .badge-maintain  { background: #fef3c7; color: #92400e; }
+    .badge-overdue   { background: #fce7f3; color: #9d174d; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 13px; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group label { font-size: .8rem; color: #475569; font-weight: 600; }
+    .form-group input, .form-group select, .form-group textarea { padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: .88rem; transition: border-color .2s; }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: #1a56db; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 18px; border: none; border-radius: 8px; font-size: .86rem; font-weight: 700; cursor: pointer; transition: opacity .2s, transform .1s; }
+    .btn:hover  { opacity: .87; } .btn:active { transform: scale(.97); }
+    .btn-primary   { background: #1a56db; color: #fff; }
+    .btn-success   { background: #0e9f6e; color: #fff; }
+    .btn-danger    { background: #ef4444; color: #fff; }
+    .btn-warning   { background: #f97316; color: #fff; }
+    .btn-secondary { background: #64748b; color: #fff; }
+    .btn-sm { padding: 4px 11px; font-size: .76rem; }
+    .action-row { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 16px; }
+    .search-bar { display: flex; gap: 9px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+    .search-bar input { flex: 1; min-width: 170px; padding: 8px 13px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: .88rem; }
+    .alert { padding: 11px 14px; border-radius: 8px; margin-bottom: 12px; font-size: .86rem; font-weight: 500; }
+    .alert-warning { background: #fef3c7; color: #92400e; }
+    .alert-danger  { background: #fee2e2; color: #991b1b; }
+    .alert-info    { background: #dbeafe; color: #1e40af; }
+    .qr-print-block { display: inline-block; text-align: center; padding: 14px; border: 2px solid #1a56db; border-radius: 10px; background: #fff; }
+    .qr-label-id   { font-size: .9rem; font-weight: 700; margin-top: 8px; color: #1a56db; }
+    .qr-label-name { font-size: .8rem; color: #475569; margin-top: 2px; }
+    #toast { position: fixed; bottom: 28px; right: 22px; background: #1e3a5f; color: #fff; padding: 11px 20px; border-radius: 10px; font-size: .88rem; box-shadow: 0 4px 16px rgba(0,0,0,.25); opacity: 0; transition: opacity .3s; z-index: 9999; pointer-events: none; }
+    #toast.show { opacity: 1; }
+    .sync-bar { display: flex; align-items: center; gap: 10px; font-size: .8rem; color: #64748b; margin-bottom: 14px; }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #0e9f6e; }
+    @media print { body > *:not(#print-area) { display: none !important; } #print-area { display: block !important; padding: 30px; } }
+    #print-area { display: none; }
+  </style>
+</head>
+<body>
+<div id="print-area"></div>
+<div id="toast"></div>
+<header>
+  <div style="font-size:1.8rem;">📡</div>
+  <div><h1>計測機器 管理者画面</h1><p>Google スプレッドシート連携</p></div>
+</header>
+<nav>
+  <button class="active" onclick="showPage('dashboard',this)">🏠 ダッシュボード</button>
+  <button onclick="showPage('devices',this);loadDevices()">🔧 機器一覧</button>
+  <button onclick="showPage('register',this)">➕ 機器登録</button>
+  <button onclick="showPage('loans',this)">📋 貸出管理</button>
+  <button onclick="showPage('history',this);loadHistory()">📂 履歴</button>
+</nav>
+<main>
+
+  <section id="page-dashboard" class="page active">
+    <div class="sync-bar">
+      <div class="sync-dot"></div>
+      <span>Googleスプレッドシートと同期</span>
+      <button class="btn btn-secondary btn-sm" onclick="loadDashboard()">🔄 更新</button>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box blue">  <div class="num" id="stat-total">─</div>     <div class="lbl">📦 総機器数</div></div>
+      <div class="stat-box green"> <div class="num" id="stat-available">─</div> <div class="lbl">✅ 貸出可能</div></div>
+      <div class="stat-box orange"><div class="num" id="stat-out">─</div>       <div class="lbl">🚀 貸出中</div></div>
+      <div class="stat-box red">   <div class="num" id="stat-overdue">─</div>   <div class="lbl">⚠️ 延滞中</div></div>
+    </div>
+    <div id="overdue-alert"></div>
+    <div id="calib-alert"></div>
+    <div class="card">
+      <h2>📋 現在の貸出状況</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>機器ID</th><th>機器名</th><th>借用者</th><th>部署</th><th>貸出日</th><th>返却予定日</th><th>状態</th><th>操作</th></tr></thead>
+          <tbody id="dashboard-loan-body"><tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:20px;">読み込み中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="page-devices" class="page">
+    <div class="card">
+      <h2>🔧 機器一覧</h2>
+      <div class="search-bar">
+        <input type="text" id="device-search" placeholder="機器名・IDで検索…" oninput="filterDevices()" />
+        <select id="device-filter" onchange="filterDevices()" style="padding:8px 11px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:.88rem;">
+          <option value="">全状態</option>
+          <option value="貸出可能">貸出可能</option>
+          <option value="貸出中">貸出中</option>
+          <option value="メンテナンス中">メンテナンス中</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="loadDevices()">🔄 更新</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>機器ID</th><th>機器名</th><th>カテゴリ</th><th>社内管理番号</th><th>管理部門</th><th>校正期限</th><th>状態</th><th>QR</th></tr></thead>
+          <tbody id="device-table-body"><tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:20px;">読み込み中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="page-register" class="page">
+    <div class="card">
+      <h2>➕ 機器登録</h2>
+      <div class="alert alert-info" style="margin-bottom:16px;">
+        📋 登録するとGoogleスプレッドシートの「機器マスタ」に自動追記されます。
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>機器ID ＊</label><input type="text" id="reg-id" placeholder="例: DEV-001" /></div>
+        <div class="form-group"><label>名称 ＊</label><input type="text" id="reg-name" placeholder="例: デジタルマルチメータ" /></div>
+        <div class="form-group"><label>カテゴリ</label>
+          <select id="reg-category"><option>電気測定</option><option>測量機器</option><option>温度・湿度</option><option>トルク測定機器</option></select>
+        </div>
+        <div class="form-group"><label>機種</label><input type="text" id="reg-maker" placeholder="例: HIOKI" /></div>
+        <div class="form-group"><label>製造番号</label><input type="text" id="reg-model" placeholder="例: DT4282" /></div>
+        <div class="form-group"><label>社内管理番号</label><input type="text" id="reg-serial" placeholder="例: SN-20240001" /></div>
+        <div class="form-group"><label>管理部門</label><input type="text" id="reg-dept" placeholder="例: 品質管理部" /></div>
+        <div class="form-group"><label>校正期限</label><input type="date" id="reg-calib" /></div>
+      </div>
+      <div class="form-group" style="margin-top:13px;">
+        <label>備考</label><textarea id="reg-note" rows="2" placeholder="メモ・注意事項など"></textarea>
+      </div>
+      <div class="action-row">
+        <button class="btn btn-success" onclick="registerDevice()">✅ 登録する</button>
+        <button class="btn btn-secondary" onclick="clearRegForm()">🔄 リセット</button>
+      </div>
+    </div>
+    <div class="card" id="qr-display-card" style="display:none;">
+      <h2>🔲 QRコード</h2>
+      <p style="font-size:.85rem;color:#64748b;margin-bottom:14px;">印刷して機器に貼付してください。スキャンすると貸出・返却画面が直接開きます。</p>
+      <div id="qr-code-output" style="text-align:center;"></div>
+      <div class="action-row" style="justify-content:center;margin-top:16px;">
+        <button class="btn btn-primary" onclick="printQR()">🖨 印刷</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="page-loans" class="page">
+    <div class="card">
+      <h2>📤 貸出処理（管理者操作）</h2>
+      <div class="form-grid">
+        <div class="form-group"><label>機器ID ＊</label>
+          <div style="display:flex;gap:7px;">
+            <input type="text" id="loan-device-id" placeholder="例: DEV-001" style="flex:1;" oninput="autoFillLoanDevice()" />
+          </div>
+        </div>
+        <div class="form-group"><label>機器名（自動）</label><input type="text" id="loan-device-name" readonly style="background:#f1f5f9;" /></div>
+        <div class="form-group"><label>借用者名 ＊</label><input type="text" id="loan-borrower" placeholder="例: 山田 太郎" /></div>
+        <div class="form-group"><label>部署</label><input type="text" id="loan-dept" placeholder="例: 開発部" /></div>
+        <div class="form-group"><label>貸出日 ＊</label><input type="date" id="loan-date" /></div>
+        <div class="form-group"><label>返却予定日 ＊</label><input type="date" id="loan-return-date" /></div>
+      </div>
+      <div class="form-group" style="margin-top:12px;"><label>使用目的</label><input type="text" id="loan-purpose" placeholder="例: 現場測定 / 試験" /></div>
+      <div class="action-row"><button class="btn btn-warning" onclick="processLoan()">📤 貸出実行</button></div>
+    </div>
+    <div class="card">
+      <h2>📥 返却処理（管理者操作）</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+        <div class="form-group" style="flex:1;min-width:170px;"><label>機器ID ＊</label><input type="text" id="return-device-id" placeholder="例: DEV-001" /></div>
+        <div class="form-group" style="flex:1;min-width:170px;"><label>返却日</label><input type="date" id="return-date" /></div>
+        <button class="btn btn-success" onclick="processReturn()">📥 返却処理</button>
+      </div>
+      <div class="form-group" style="margin-top:10px;max-width:380px;">
+        <label>コメント</label><input type="text" id="return-comment" placeholder="例: 問題なし / 要清掃" />
+      </div>
+    </div>
+  </section>
+
+  <section id="page-history" class="page">
+    <div class="card">
+      <h2>📂 貸出履歴</h2>
+      <div class="search-bar">
+        <input type="text" id="history-search" placeholder="機器名・借用者・IDで検索…" oninput="filterHistory()" />
+        <button class="btn btn-secondary btn-sm" onclick="loadHistory()">🔄 更新</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportCSV()">⬇ CSVエクスポート</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>機器ID</th><th>機器名</th><th>借用者</th><th>部署</th><th>貸出日</th><th>返却予定日</th><th>実返却日</th><th>状態</th></tr></thead>
+          <tbody id="history-table-body"><tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:20px;">読み込み中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  const GAS_URL   = 'https://script.google.com/macros/s/AKfycbztwyjIxZOrXvdi12IxKVJoqY0-JxCupcsDTWjbscAUWkrKjwI02-9UwVVNPVaaBvNwvw/exec';
+  const INDEX_URL = 'index.html';
+  const ADMIN_PW  = 'admin1234';
+
+  (function() {
+    const pw = prompt('管理者パスワードを入力してください：');
+    if (pw !== ADMIN_PW) {
+      document.body.innerHTML = '<div style="text-align:center;padding:60px;font-size:1.1rem;color:#ef4444;">⛔ アクセスが拒否されました</div>';
+      throw new Error('Unauthorized');
+    }
+  })();
+
+  let devicesCache = [];
+  let loansCache   = [];
+
+  function todayStr() { return new Date().toISOString().slice(0, 10); }
+
+  function buildUrl(id) {
+    const base = location.href.split('?')[0].replace('admin.html', 'index.html');
+    return base + '?device=' + encodeURIComponent(id);
+  }
+
+  function toast(msg, dur) {
+    dur = dur || 3000;
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    setTimeout(function() { el.classList.remove('show'); }, dur);
+  }
+
+  function statusBadge(s) {
+    const map = { '貸出可能': '<span class="badge badge-available">貸出可能</span>', '貸出中': '<span class="badge badge-out">貸出中</span>', 'メンテナンス中': '<span class="badge badge-maintain">メンテ中</span>' };
+    return map[s] || s;
+  }
+
+  async function gasGet(params) {
+    const url = GAS_URL + '?' + new URLSearchParams(params).toString();
+    const res = await fetch(url);
+    return res.json();
+  }
+
+  async function gasPost(body) {
+    const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(body) });
+    return res.json();
+  }
+
+  function showPage(id, btn) {
+    document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+    document.querySelectorAll('nav button').forEach(function(b) { b.classList.remove('active'); });
+    document.getElementById('page-' + id).classList.add('active');
+    if (btn) btn.classList.add('active');
+  }
+
+  async function loadDashboard() {
+    try {
+      const dr = await gasGet({ action: 'getDevices' });
+      const lr = await gasGet({ action: 'getLoans' });
+      devicesCache = dr.ok ? dr.devices : [];
+      loansCache   = lr.ok ? lr.loans   : [];
+      renderDashboard();
+    } catch(e) { toast('❌ 通信エラー: ' + e.message); }
+  }
+
+  function renderDashboard() {
+    const today = todayStr();
+    const total     = devicesCache.length;
+    const available = devicesCache.filter(function(d) { return d['状態'] === '貸出可能'; }).length;
+    const out       = devicesCache.filter(function(d) { return d['状態'] === '貸出中'; }).length;
+    const activeLoans = loansCache.filter(function(l) { return l['状態'] === '貸出中'; });
+    const overdue     = activeLoans.filter(function(l) { return l['返却予定日'] < today; }).length;
+    document.getElementById('stat-total').textContent     = total;
+    document.getElementById('stat-available').textContent = available;
+    document.getElementById('stat-out').textContent       = out;
+    document.getElementById('stat-overdue').textContent   = overdue;
+    document.getElementById('overdue-alert').innerHTML = overdue > 0
+      ? '<div class="alert alert-danger">⚠️ 返却期限超過が <strong>' + overdue + ' 件</strong> あります。</div>' : '';
+    const calibExpired = devicesCache.filter(function(d) { return d['校正期限'] && d['校正期限'] < today; });
+    document.getElementById('calib-alert').innerHTML = calibExpired.length > 0
+      ? '<div class="alert alert-warning">🔬 校正期限切れ <strong>' + calibExpired.length + ' 件</strong>：' + calibExpired.map(function(d) { return d['機器ID'] + '（' + d['機器名'] + '）'; }).join('、') + '</div>' : '';
+    const tbody = document.getElementById('dashboard-loan-body');
+    if (activeLoans.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:20px;">現在貸出中の機器はありません</td></tr>';
+      return;
+    }
+    tbody.innerHTML = activeLoans.map(function(l) {
+      const od = l['返却予定日'] < today;
+      return '<tr>' +
+        '<td><code>' + l['機器ID'] + '</code></td><td>' + l['機器名'] + '</td>' +
+        '<td>' + l['借用者'] + '</td><td>' + (l['部署'] || '―') + '</td>' +
+        '<td>' + l['貸出日'] + '</td>' +
+        '<td style="color:' + (od ? '#ef4444' : 'inherit') + ';font-weight:' + (od ? 700 : 400) + ';">' + l['返却予定日'] + (od ? ' ⚠️' : '') + '</td>' +
+        '<td>' + (od ? '<span class="badge badge-overdue">延滞中</span>' : '<span class="badge badge-out">貸出中</span>') + '</td>' +
+        '<td><button class="btn btn-success btn-sm" onclick="quickReturn('' + l['貸出番号'] + '','' + l['機器ID'] + '')">📥 返却</button></td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  async function quickReturn(loanNo, deviceId) {
+    if (!confirm('機器 ' + deviceId + ' を返却処理しますか？')) return;
+    try {
+      const res = await gasPost({ action: 'return', deviceId: deviceId, returner: '管理者', returnDate: todayStr(), comment: '' });
+      if (!res.ok) { toast('❌ ' + res.error); return; }
+      toast('✅ 返却処理が完了しました');
+      loadDashboard();
+    } catch(e) { toast('❌ エラー: ' + e.message); }
+  }
+
+  async function loadDevices() {
+    try {
+      const res = await gasGet({ action: 'getDevices' });
+      devicesCache = res.ok ? res.devices : [];
+      renderDeviceTable(devicesCache);
+    } catch(e) { toast('❌ 通信エラー: ' + e.message); }
+  }
+
+  function filterDevices() {
+    const q  = (document.getElementById('device-search').value || '').toLowerCase();
+    const st = (document.getElementById('device-filter').value || '');
+    renderDeviceTable(devicesCache.filter(function(d) {
+      return (!q || d['機器ID'].toLowerCase().includes(q) || d['機器名'].toLowerCase().includes(q)) && (!st || d['状態'] === st);
+    }));
+  }
+
+  function renderDeviceTable(list) {
+    const tbody = document.getElementById('device-table-body');
+    if (!list || list.length === 0) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:20px;">該当なし</td></tr>'; return; }
+    const today = todayStr();
+    tbody.innerHTML = list.map(function(d) {
+      const ce = d['校正期限'] && d['校正期限'] < today;
+      return '<tr>' +
+        '<td><code>' + d['機器ID'] + '</code></td><td>' + d['機器名'] + '</td>' +
+        '<td>' + (d['カテゴリ'] || '―') + '</td><td>' + (d['社内管理番号'] || '―') + '</td>' +
+        '<td>' + (d['管理部門'] || '―') + '</td>' +
+        '<td style="color:' + (ce ? '#ef4444' : 'inherit') + ';font-weight:' + (ce ? 700 : 400) + ';">' + (d['校正期限'] || '―') + (ce ? ' ⚠️' : '') + '</td>' +
+        '<td>' + statusBadge(d['状態']) + '</td>' +
+        '<td><button class="btn btn-primary btn-sm" onclick="showQrModal('' + d['機器ID'] + '','' + d['機器名'].replace(/'/g, '') + '')">🔲 QR</button></td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function showQrModal(id, name) {
+    const url = buildUrl(id);
+    const win = window.open('', '_blank', 'width=340,height=420');
+    win.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"><\/script><style>body{font-family:sans-serif;text-align:center;padding:24px;}p{font-size:.78rem;color:#64748b;margin-top:6px;word-break:break-all;}</style></head><body>' +
+      '<h3 style="color:#1a56db;">' + id + '</h3><p>' + name + '</p>' +
+      '<div id="qr"></div><p>' + url + '</p>' +
+      '<button onclick="window.print()" style="margin-top:12px;padding:8px 20px;background:#1a56db;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;">🖨 印刷</button>' +
+      '<script>new QRCode(document.getElementById("qr"),{text:"' + url + '",width:200,height:200});<\/script>' +
+      '</body></html>');
+  }
+
+  async function registerDevice() {
+    const id   = (document.getElementById('reg-id').value || '').trim();
+    const name = (document.getElementById('reg-name').value || '').trim();
+    if (!id || !name) { toast('❌ 機器IDと機器名は必須です'); return; }
+    try {
+      const res = await gasPost({
+        action:   'registerDevice',
+        id:       id,
+        name:     name,
+        category: document.getElementById('reg-category').value,
+        maker:    (document.getElementById('reg-maker').value || '').trim(),
+        model:    (document.getElementById('reg-model').value || '').trim(),
+        serial:   (document.getElementById('reg-serial').value || '').trim(),
+        dept:     (document.getElementById('reg-dept').value || '').trim(),
+        calib:    (document.getElementById('reg-calib').value || ''),
+        note:     (document.getElementById('reg-note').value || '').trim(),
+      });
+      if (!res.ok) { toast('❌ ' + res.error); return; }
+      toast('✅ ' + res.message);
+      const card = document.getElementById('qr-display-card');
+      card.style.display = 'block';
+      const url = buildUrl(id);
+      document.getElementById('qr-code-output').innerHTML =
+        '<div class="qr-print-block"><div id="qr-gen-' + id + '"></div>' +
+        '<div class="qr-label-id">' + id + '</div>' +
+        '<div class="qr-label-name">' + name + '</div>' +
+        '<div style="font-size:.68rem;color:#94a3b8;margin-top:5px;word-break:break-all;max-width:220px;">' + url + '</div></div>';
+      setTimeout(function() {
+        const el = document.getElementById('qr-gen-' + id);
+        if (el && typeof QRCode !== 'undefined') { new QRCode(el, { text: url, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M }); }
+      }, 50);
+      clearRegForm(false);
+      loadDevices();
+    } catch(e) { toast('❌ エラー: ' + e.message); }
+  }
+
+  function clearRegForm(clearQR) {
+    if (clearQR === undefined) clearQR = true;
+    ['reg-id','reg-name','reg-maker','reg-model','reg-serial','reg-dept','reg-calib','reg-note'].forEach(function(i) { const el = document.getElementById(i); if (el) el.value = ''; });
+    if (clearQR) document.getElementById('qr-display-card').style.display = 'none';
+  }
+
+  function printQR() {
+    const src = document.getElementById('qr-code-output').innerHTML;
+    const pa  = document.getElementById('print-area');
+    pa.innerHTML = '<div style="text-align:center;padding:40px;"><h2 style="margin-bottom:20px;font-family:sans-serif;">計測機器 QRコード</h2>' + src + '<p style="margin-top:16px;font-size:.8rem;color:#64748b;font-family:sans-serif;">QRコードをスキャンすると貸出・返却画面が開きます</p></div>';
+    window.print();
+  }
+
+  function autoFillLoanDevice() {
+    const id  = (document.getElementById('loan-device-id').value || '').trim();
+    const dev = devicesCache.find(function(d) { return d['機器ID'] === id; });
+    document.getElementById('loan-device-name').value = dev ? dev['機器名'] : '';
+  }
+
+  async function processLoan() {
+    const deviceId = (document.getElementById('loan-device-id').value || '').trim();
+    const borrower = (document.getElementById('loan-borrower').value || '').trim();
+    const loanDate = document.getElementById('loan-date').value;
+    const dueDate  = document.getElementById('loan-return-date').value;
+    if (!deviceId || !borrower || !loanDate || !dueDate) { toast('❌ 必須項目を入力してください'); return; }
+    try {
+      const res = await gasPost({ action: 'loan', deviceId: deviceId, borrower: borrower, dept: (document.getElementById('loan-dept').value || '').trim(), loanDate: loanDate, dueDate: dueDate, purpose: (document.getElementById('loan-purpose').value || '').trim() });
+      if (!res.ok) { toast('❌ ' + res.error); return; }
+      toast('📤 ' + res.message);
+      ['loan-device-id','loan-device-name','loan-borrower','loan-dept','loan-return-date','loan-purpose'].forEach(function(i) { document.getElementById(i).value = ''; });
+      loadDashboard();
+    } catch(e) { toast('❌ 通信エラー: ' + e.message); }
+  }
+
+  async function processReturn() {
+    const deviceId = (document.getElementById('return-device-id').value || '').trim();
+    const retDate  = document.getElementById('return-date').value || todayStr();
+    const comment  = (document.getElementById('return-comment').value || '').trim();
+    if (!deviceId) { toast('❌ 機器IDを入力してください'); return; }
+    try {
+      const res = await gasPost({ action: 'return', deviceId: deviceId, returner: '管理者', returnDate: retDate, comment: comment });
+      if (!res.ok) { toast('❌ ' + res.error); return; }
+      toast('📥 ' + res.message);
+      ['return-device-id','return-comment'].forEach(function(i) { document.getElementById(i).value = ''; });
+      loadDashboard();
+    } catch(e) { toast('❌ 通信エラー: ' + e.message); }
+  }
+
+  async function loadHistory() {
+    try {
+      const res = await gasGet({ action: 'getLoans' });
+      loansCache = res.ok ? res.loans : [];
+      filterHistory();
+    } catch(e) { toast('❌ 通信エラー: ' + e.message); }
+  }
+
+  function filterHistory() {
+    const q = (document.getElementById('history-search').value || '').toLowerCase();
+    const today = todayStr();
+    const filtered = loansCache.filter(function(l) {
+      return !q || l['機器ID'].toLowerCase().includes(q) || l['借用者'].toLowerCase().includes(q) || l['機器名'].toLowerCase().includes(q);
+    }).slice().reverse();
+    const tbody = document.getElementById('history-table-body');
+    if (filtered.length === 0) { tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:20px;">履歴がありません</td></tr>'; return; }
+    tbody.innerHTML = filtered.map(function(l, i) {
+      const od    = l['状態'] === '貸出中' && l['返却予定日'] < today;
+      const badge = l['状態'] === '返却済' ? '<span class="badge badge-available">返却済</span>' : od ? '<span class="badge badge-overdue">延滞中</span>' : '<span class="badge badge-out">貸出中</span>';
+      return '<tr>' +
+        '<td>' + (i + 1) + '</td><td><code>' + l['機器ID'] + '</code></td><td>' + l['機器名'] + '</td>' +
+        '<td>' + l['借用者'] + '</td><td>' + (l['部署'] || '―') + '</td>' +
+        '<td>' + l['貸出日'] + '</td>' +
+        '<td style="color:' + (od ? '#ef4444' : 'inherit') + ';">' + l['返却予定日'] + '</td>' +
+        '<td>' + (l['実返却日'] || '―') + '</td><td>' + badge + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function exportCSV() {
+    const header = ['貸出番号','機器ID','機器名','借用者','部署','貸出日','返却予定日','実返却日','使用目的','コメント','状態'];
+    const csv = '﻿' + [header.join(','), ...loansCache.map(function(l) {
+      return header.map(function(h) { return '"' + (l[h] || '').replace(/"/g, '""') + '"'; }).join(',');
+    })].join('
+');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = '貸出履歴_' + todayStr() + '.csv';
+    a.click();
+  }
+
+  window.addEventListener('DOMContentLoaded', function() {
+    const today = todayStr();
+    const li = document.getElementById('loan-date');
+    const ri = document.getElementById('return-date');
+    if (li) li.value = today;
+    if (ri) ri.value = today;
+    loadDashboard();
+  });
+</script>
+</body>
+</html>

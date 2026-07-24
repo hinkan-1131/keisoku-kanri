@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>計測機器 貸出・返却</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', 'Noto Sans JP', sans-serif; background: #f0f4f8; color: #1a202c; min-height: 100vh; }
+    header { background: linear-gradient(135deg, #1a56db, #0e9f6e); color: #fff; padding: 16px 20px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+    header h1 { font-size: 1.15rem; font-weight: 700; }
+    header p  { font-size: .78rem; opacity: .85; margin-top: 3px; }
+    main { padding: 18px 16px; max-width: 560px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,.09); padding: 20px; margin-bottom: 18px; }
+    .card h2 { font-size: 1rem; font-weight: 700; color: #1a56db; border-left: 4px solid #0e9f6e; padding-left: 10px; margin-bottom: 14px; }
+    .scanner-status { display: flex; align-items: center; gap: 8px; font-size: .83rem; font-weight: 600; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; }
+    .scanner-status.idle    { background: #f1f5f9; color: #64748b; }
+    .scanner-status.active  { background: #dbeafe; color: #1e40af; }
+    .scanner-status.success { background: #d1fae5; color: #065f46; }
+    .scanner-status.error   { background: #fee2e2; color: #991b1b; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .scanner-status.active .dot { animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.25} }
+    #qr-reader { width: 100%; border-radius: 10px; overflow: hidden; margin-bottom: 14px; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border: none; border-radius: 10px; font-size: .9rem; font-weight: 700; cursor: pointer; transition: opacity .2s, transform .1s; }
+    .btn:hover  { opacity: .85; }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-primary   { background: #1a56db; color: #fff; }
+    .btn-secondary { background: #64748b; color: #fff; }
+    .btn-loan   { background: #f97316; color: #fff; width: 100%; justify-content: center; padding: 14px; font-size: 1rem; margin-top: 6px; border-radius: 12px; border: none; cursor: pointer; font-weight: 700; }
+    .btn-return { background: #0e9f6e; color: #fff; width: 100%; justify-content: center; padding: 14px; font-size: 1rem; margin-top: 6px; border-radius: 12px; border: none; cursor: pointer; font-weight: 700; }
+    .btn-reset  { background: #1a56db; color: #fff; padding: 12px 28px; border-radius: 10px; margin-top: 16px; font-size: .95rem; font-weight: 700; border: none; cursor: pointer; }
+    #action-panel { display: none; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.11); margin-bottom: 18px; }
+    .device-header { padding: 16px 18px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid rgba(0,0,0,.08); }
+    .device-icon         { font-size: 2.2rem; }
+    .device-name         { font-size: 1.1rem; font-weight: 700; }
+    .device-meta         { font-size: .78rem; color: #475569; margin-top: 2px; }
+    .device-status-label { font-size: .85rem; font-weight: 700; margin-top: 4px; color: #1e3a5f; }
+    .action-body { background: #fff; padding: 20px 18px; }
+    .action-body h3 { font-size: .98rem; font-weight: 700; color: #1e3a5f; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .form-group label { font-size: .8rem; color: #475569; font-weight: 600; }
+    .form-group input { padding: 11px 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: .95rem; transition: border-color .2s; }
+    .form-group input:focus { outline: none; border-color: #1a56db; }
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .info-item { background: #f8fafc; border-radius: 8px; padding: 9px 12px; }
+    .il { font-size: .72rem; color: #94a3b8; margin-bottom: 2px; }
+    .iv { font-size: .9rem; font-weight: 600; }
+    .alert { padding: 11px 14px; border-radius: 8px; font-size: .85rem; font-weight: 500; margin-bottom: 12px; line-height: 1.5; }
+    .alert-warning { background: #fef3c7; color: #92400e; }
+    .alert-danger  { background: #fee2e2; color: #991b1b; }
+    .loading { text-align: center; padding: 30px; color: #64748b; font-size: .9rem; }
+    .complete-box    { background: #fff; text-align: center; padding: 36px 24px; }
+    .complete-icon   { font-size: 3.5rem; margin-bottom: 12px; }
+    .complete-title  { font-size: 1.2rem; font-weight: 800; margin-bottom: 10px; }
+    .complete-detail { font-size: .92rem; color: #475569; line-height: 1.7; margin-bottom: 8px; }
+    .complete-device { font-size: .82rem; color: #94a3b8; margin-bottom: 4px; }
+    .manual-row { display: flex; gap: 8px; align-items: flex-end; }
+    .manual-row input { flex: 1; padding: 10px 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: .95rem; }
+    .manual-row input:focus { outline: none; border-color: #1a56db; }
+    #toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); background: #1e3a5f; color: #fff; padding: 11px 22px; border-radius: 10px; font-size: .88rem; box-shadow: 0 4px 16px rgba(0,0,0,.25); opacity: 0; transition: opacity .3s; z-index: 9999; pointer-events: none; white-space: nowrap; }
+    #toast.show { opacity: 1; }
+    footer { text-align: center; font-size: .75rem; color: #94a3b8; padding: 20px; }
+  </style>
+</head>
+<body>
+<div id="toast"></div>
+<header>
+  <h1>&#128225; &#35336;&#27979;&#27231;&#22120; &#36035;&#20986;&#12539;&#36820;&#21329;</h1>
+  <p>QR&#12467;&#12540;&#12489;&#12434;&#12473;&#12461;&#12515;&#12531;&#12375;&#12390;&#25805;&#20316;&#12375;&#12390;&#12367;&#12384;&#12373;&#12356;</p>
+</header>
+<main>
+  <div id="action-panel"></div>
+  <div class="card">
+    <h2>&#128247; QR&#12467;&#12540;&#12489;&#12473;&#12461;&#12515;&#12531;</h2>
+    <div id="scanner-status" class="scanner-status idle">
+      <div class="dot"></div>
+      <span id="scanner-status-text">&#24453;&#26C5;&#20013; &#8213; &#12300;&#12459;&#12513;&#12521;&#36215;&#21205;&#12301;&#12434;&#25누&#12375;&#12390;&#12367;&#12384;&#12373;&#12356;</span>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary"   onclick="startScanner()">&#128247; &#12459;&#12513;&#12521;&#36215;&#21205;</button>
+      <button class="btn btn-secondary" onclick="stopScanner()">&#9209; &#20572;&#27490;</button>
+      <button class="btn btn-secondary" style="background:#94a3b8;" onclick="resetPanel()">&#128260; &#12522;&#12475;&#12483;&#12488;</button>
+    </div>
+    <div id="qr-reader"></div>
+  </div>
+  <div class="card">
+    <h2>&#9000;&#65038; &#27231;&#22120;ID&#12434;&#25163;&#21205;&#20837;&#21147;</h2>
+    <div class="manual-row">
+      <input type="text" id="manual-id" placeholder="&#20363;: DEV-001" />
+      <button class="btn btn-primary" onclick="lookupManual()">&#128269; &#26908;&#32034;</button>
+    </div>
+  </div>
+</main>
+<footer>&#35336;&#27979;&#27231;&#22120; &#36035;&#20986;&#31649;&#29702;&#12471;&#12473;&#12486;&#12512; / &#31649;&#29702;&#12399;Google&#12473;&#12503;&#12524;&#12483;&#12489;&#12471;&#12540;&#12488;&#12391;&#34892;&#12356;&#12414;&#12377;</footer>
+
+<script>
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbztwyjIxZOrXvdi12IxKVJoqY0-JxCupcsDTWjbscAUWkrKjwI02-9UwVVNPVaaBvNwvw/exec';
+
+  function todayStr() { return new Date().toISOString().slice(0, 10); }
+  function nextWeek() { const d = new Date(); d.setDate(d.getDate() + 7); return d.toISOString().slice(0, 10); }
+
+  function toast(msg, dur) {
+    dur = dur || 3200;
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(function() { el.classList.remove('show'); }, dur);
+  }
+
+  function setStatus(state, text) {
+    const el = document.getElementById('scanner-status');
+    el.className = 'scanner-status ' + state;
+    document.getElementById('scanner-status-text').textContent = text;
+  }
+
+  async function gasGet(params) {
+    const url = GAS_URL + '?' + new URLSearchParams(params).toString();
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('通信エラー HTTP ' + res.status);
+    return res.json();
+  }
+
+  async function gasPost(body) {
+    const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(body) });
+    if (!res.ok) throw new Error('通信エラー HTTP ' + res.status);
+    return res.json();
+  }
+
+  let html5QrCode = null;
+  let scannerActive = false;
+
+  function startScanner() {
+    if (scannerActive) return;
+    setStatus('active', 'スキャン中 ─ QRコードをかざしてください');
+    html5QrCode = new Html5Qrcode('qr-reader');
+    html5QrCode.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 240, height: 240 } },
+      function(text) { handleQr(text); },
+      function() {}
+    ).then(function() { scannerActive = true; })
+     .catch(function(err) { setStatus('error', '⚠️ カメラ起動失敗: ' + err); });
+  }
+
+  function stopScanner() {
+    if (!scannerActive || !html5QrCode) return;
+    html5QrCode.stop().then(function() { scannerActive = false; }).catch(function() { scannerActive = false; });
+  }
+
+  function resetPanel() {
+    stopScanner();
+    document.getElementById('action-panel').style.display = 'none';
+    setStatus('idle', '待機中 ─ 「カメラ起動」を押してください');
+  }
+
+  function handleQr(text) {
+    stopScanner();
+    setStatus('success', '✅ 読み取り完了 ─ 機器情報を取得中…');
+    let deviceId = text.trim();
+    try {
+      const url = new URL(text);
+      const param = url.searchParams.get('device');
+      if (param) deviceId = param;
+    } catch(e) {}
+    loadDevicePanel(deviceId);
+  }
+
+  function checkUrlParam() {
+    const p = new URLSearchParams(location.search).get('device');
+    if (!p) return;
+    history.replaceState(null, '', location.pathname);
+    setStatus('success', '✅ QRリンクから機器情報を取得中…');
+    document.getElementById('action-panel').style.display = 'block';
+    loadDevicePanel(p);
+  }
+
+  async function loadDevicePanel(deviceId) {
+    const panel = document.getElementById('action-panel');
+    panel.style.display = 'block';
+    panel.innerHTML = '<div class="loading">⏳ Googleスプレッドシートから取得中…</div>';
+    try {
+      const res = await gasGet({ action: 'getDevice', id: deviceId });
+      if (!res.ok) {
+        panel.innerHTML = unknownHtml(deviceId, res.error);
+        setStatus('error', '⚠️ ' + res.error);
+        return;
+      }
+      setStatus('success', '✅ ' + res.device['機器名'] + ' を取得しました');
+      renderDevicePanel(res.device);
+    } catch(e) {
+      panel.innerHTML = '<div style="padding:20px;" class="alert alert-danger">❌ 通信エラー: ' + e.message + '</div>';
+      setStatus('error', '❌ 通信エラーが発生しました');
+    }
+  }
+
+  function renderDevicePanel(dev) {
+    const panel = document.getElementById('action-panel');
+    const status = dev['状態'];
+    const today = todayStr();
+    const colorMap = { '貸出可能': '#d1fae5', '貸出中': '#fee2e2', 'メンテナンス中': '#fef3c7' };
+    const iconMap  = { '貸出可能': '✅', '貸出中': '🔴', 'メンテナンス中': '🔨' };
+    const calibWarn = (dev['校正期限'] && dev['校正期限'] < today)
+      ? '<div class="alert alert-warning">⚠️ 校正期限切れ（' + dev['校正期限'] + '）。管理者に確認してください。</div>' : '';
+    let actionHtml = '';
+    if (status === '貸出可能') {
+      actionHtml = calibWarn +
+        '<h3>📤 貸出申請</h3>' +
+        '<div class="form-group"><label>氏名 ＊</label><input type="text" id="inp-borrower" placeholder="例：山田 太郎" /></div>' +
+        '<div class="form-group"><label>部署</label><input type="text" id="inp-dept" placeholder="例：開発部" /></div>' +
+        '<div class="form-group"><label>返却予定日 ＊</label><input type="date" id="inp-due" value="' + nextWeek() + '" min="' + today + '" /></div>' +
+        '<div class="form-group"><label>使用目的</label><input type="text" id="inp-purpose" placeholder="例：現場測定" /></div>' +
+        '<button class="btn-loan" onclick="submitLoan('' + dev['機器ID'] + '')">📤 貸出を申請する</button>';
+    } else if (status === '貸出中') {
+      actionHtml =
+        '<h3>📥 返却申請</h3>' +
+        '<div id="loan-info-area"><div class="loading">貸出情報を取得中…</div></div>' +
+        '<div class="form-group"><label>氏名 ＊（本人確認）</label><input type="text" id="inp-returner" placeholder="例：山田 太郎" /></div>' +
+        '<div class="form-group"><label>コメント（状態など）</label><input type="text" id="inp-comment" placeholder="例：問題なし / 要清掃" /></div>' +
+        '<button class="btn-return" onclick="submitReturn('' + dev['機器ID'] + '')">📥 返却を申請する</button>';
+      loadLoanInfo(dev['機器ID']);
+    } else {
+      actionHtml = '<div class="alert alert-warning">🔨 この機器は現在 <strong>' + status + '</strong> のため貸出できません。<br>管理者にお問い合わせください。</div>';
+    }
+    panel.innerHTML =
+      '<div class="device-header" style="background:' + (colorMap[status] || '#f1f5f9') + ';">' +
+        '<span class="device-icon">' + (iconMap[status] || '📦') + '</span>' +
+        '<div>' +
+          '<div class="device-name">' + dev['機器名'] + '</div>' +
+          '<div class="device-meta">' + dev['機器ID'] + '　' + (dev['カテゴリ'] || '') + '　' + (dev['管理部門'] || '') + '</div>' +
+          '<div class="device-status-label">' + status + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="action-body">' + actionHtml + '</div>';
+  }
+
+  async function loadLoanInfo(deviceId) {
+    try {
+      const res = await gasGet({ action: 'getLoans' });
+      if (!res.ok) { document.getElementById('loan-info-area').innerHTML = ''; return; }
+      const today = todayStr();
+      let activeLoan = null;
+      const loans = res.loans.slice().reverse();
+      for (let i = 0; i < loans.length; i++) {
+        if (loans[i]['機器ID'] === deviceId && loans[i]['状態'] === '貸出中') { activeLoan = loans[i]; break; }
+      }
+      if (!activeLoan) { document.getElementById('loan-info-area').innerHTML = ''; return; }
+      const overdue = activeLoan['返却予定日'] < today;
+      document.getElementById('loan-info-area').innerHTML =
+        (overdue ? '<div class="alert alert-danger">⚠️ 返却期限（' + activeLoan['返却予定日'] + '）を超過しています。</div>' : '') +
+        '<div class="info-grid">' +
+          '<div class="info-item"><div class="il">借用者</div><div class="iv">' + activeLoan['借用者'] + '</div></div>' +
+          '<div class="info-item"><div class="il">部署</div><div class="iv">' + (activeLoan['部署'] || '―') + '</div></div>' +
+          '<div class="info-item"><div class="il">貸出日</div><div class="iv">' + activeLoan['貸出日'] + '</div></div>' +
+          '<div class="info-item"><div class="il">返却予定日</div><div class="iv" style="color:' + (overdue ? '#ef4444' : 'inherit') + ';font-weight:' + (overdue ? 700 : 400) + ';">' + activeLoan['返却予定日'] + (overdue ? ' ⚠️' : '') + '</div></div>' +
+        '</div>';
+    } catch(e) {
+      document.getElementById('loan-info-area').innerHTML = '';
+    }
+  }
+
+  function unknownHtml(id, err) {
+    return '<div class="device-header" style="background:#f1f5f9;"><span class="device-icon">❓</span><div><div class="device-name">未登録の機器</div><div class="device-meta">ID：' + id + '</div></div></div>' +
+      '<div class="action-body"><div class="alert alert-warning">このQRコードの機器はシステムに登録されていません。' + (err ? '<br><small>' + err + '</small>' : '') + '<br>管理者にお問い合わせください。</div></div>';
+  }
+
+  async function submitLoan(deviceId) {
+    const borrower = (document.getElementById('inp-borrower') || {}).value || '';
+    const dept     = (document.getElementById('inp-dept')     || {}).value || '';
+    const due      = (document.getElementById('inp-due')      || {}).value || '';
+    const purpose  = (document.getElementById('inp-purpose')  || {}).value || '';
+    if (!borrower.trim()) { toast('❌ 氏名を入力してください'); return; }
+    if (!due)             { toast('❌ 返却予定日を入力してください'); return; }
+    const btn = document.querySelector('.btn-loan');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ 送信中…'; }
+    try {
+      const res = await gasPost({ action: 'loan', deviceId: deviceId, borrower: borrower.trim(), dept: dept.trim(), loanDate: todayStr(), dueDate: due, purpose: purpose.trim() });
+      if (!res.ok) { toast('❌ ' + res.error); if (btn) { btn.disabled = false; btn.textContent = '📤 貸出を申請する'; } return; }
+      showComplete('loan', { deviceId: deviceId, deviceName: res.deviceName, borrower: borrower.trim(), dueDate: due });
+    } catch(e) {
+      toast('❌ 通信エラー: ' + e.message);
+      if (btn) { btn.disabled = false; btn.textContent = '📤 貸出を申請する'; }
+    }
+  }
+
+  async function submitReturn(deviceId) {
+    const returner = (document.getElementById('inp-returner') || {}).value || '';
+    const comment  = (document.getElementById('inp-comment')  || {}).value || '';
+    if (!returner.trim()) { toast('❌ 氏名を入力してください'); return; }
+    const btn = document.querySelector('.btn-return');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ 送信中…'; }
+    try {
+      const res = await gasPost({ action: 'return', deviceId: deviceId, returner: returner.trim(), returnDate: todayStr(), comment: comment.trim() });
+      if (!res.ok) { toast('❌ ' + res.error); if (btn) { btn.disabled = false; btn.textContent = '📥 返却を申請する'; } return; }
+      showComplete('return', { deviceId: deviceId, deviceName: res.deviceName, borrower: res.borrower, returnDate: todayStr() });
+    } catch(e) {
+      toast('❌ 通信エラー: ' + e.message);
+      if (btn) { btn.disabled = false; btn.textContent = '📥 返却を申請する'; }
+    }
+  }
+
+  function showComplete(type, data) {
+    const isLoan = type === 'loan';
+    document.getElementById('action-panel').innerHTML =
+      '<div class="complete-box">' +
+        '<div class="complete-icon">' + (isLoan ? '📤' : '📥') + '</div>' +
+        '<div class="complete-title" style="color:' + (isLoan ? '#f97316' : '#0e9f6e') + ';">' + (isLoan ? '貸出申請が完了しました' : '返却申請が完了しました') + '</div>' +
+        '<div class="complete-detail">' + (isLoan ? '<strong>' + data.borrower + '</strong> さんへ貸出<br>返却予定：<strong>' + data.dueDate + '</strong>' : '<strong>' + data.borrower + '</strong> さんから返却<br>返却日：<strong>' + data.returnDate + '</strong>') + '</div>' +
+        '<div class="complete-device">📦 ' + data.deviceName + '（' + data.deviceId + '）</div>' +
+        '<div style="font-size:.8rem;color:#94a3b8;margin-top:6px;">Googleスプレッドシートに記録されました ✅</div>' +
+        '<button class="btn-reset" onclick="resetPanel()">📷 続けてスキャンする</button>' +
+      '</div>';
+    setStatus('idle', '✅ 処理完了 ─ スプレッドシートに記録されました');
+  }
+
+  function lookupManual() {
+    const id = (document.getElementById('manual-id') || {}).value || '';
+    if (!id.trim()) return;
+    document.getElementById('action-panel').style.display = 'block';
+    setStatus('success', '🔍 機器ID「' + id.trim() + '」を検索中…');
+    loadDevicePanel(id.trim());
+  }
+
+  checkUrlParam();
+</script>
+</body>
+</html>
